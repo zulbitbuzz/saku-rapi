@@ -157,6 +157,13 @@ h2{font-family:var(--display);font-size:16px;font-weight:700;margin:0;text-wrap:
 .alert{background:var(--surface);border:1px solid var(--out);border-radius:14px;padding:10px 12px;font-size:13px;display:flex;flex-direction:column;gap:4px}
 .pay{padding:8px 12px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-size:13px;font-weight:600;flex:none}
 .pay.del{background:var(--tile);color:var(--out)}
+.range{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.range label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:0}
+.range input{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 10px;width:100%;min-width:0;color:var(--ink);-webkit-appearance:none;min-height:42px}
+.range-sum{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:2px}
+.range-sum span,.range-sum small{color:var(--muted);font-size:13px}
+.range-sum b{font-family:var(--display);font-size:22px;color:var(--out)}
+.bar-btn{display:block;width:100%;text-align:left;background:none;border:0;padding:0;cursor:pointer}
 .search{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 12px;width:100%}
 .brow{display:flex;align-items:center;gap:10px}
 .brow label{flex:1;min-width:0;font-size:14px}
@@ -392,20 +399,30 @@ function renderBeranda(){
     <div class="list">${recent.length ? recent.map(txRow).join('') : '<div class="empty">Belum ada transaksi. Ketuk tombol + untuk mencatat yang pertama.</div>'}</div>
   </section>`;
 }
-let search = '';
+let search = '', rFrom = '', rTo = '';
+const shortDate = d => { const [y, m, dd] = d.split('-').map(Number);
+  return new Date(y, m-1, dd).toLocaleDateString('id-ID', {day:'numeric', month:'short', year: y === new Date().getFullYear() ? undefined : 'numeric'}); };
+function setRange(a, b){ if (a && b && a > b) [a, b] = [b, a]; rFrom = a; rTo = b; }
 function txListHtml(){
   const q = search.trim().toLowerCase();
   const list = sorted().filter(t => (filter === 'semua' || inGroup(t, filter))
+    && (!rFrom || t.date >= rFrom) && (!rTo || t.date <= rTo)
     && (!q || [t.note, catOf(t.cat)[2], (wal(t.wallet) || {}).name, (wal(t.to) || {}).name].join(' ').toLowerCase().includes(q)));
-  if (!list.length) return '<div class="list"><div class="empty">Tidak ada transaksi di sini.</div></div>';
+  let sum = '';
+  if (rFrom || rTo) { let o = 0, i = 0; list.forEach(t => { if (t.type === 'out') o += t.amount; if (t.type === 'in') i += t.amount; });
+    const lbl = rFrom && rTo ? (rFrom === rTo ? shortDate(rFrom) : shortDate(rFrom) + ' – ' + shortDate(rTo)) : rFrom ? 'Sejak ' + shortDate(rFrom) : 'Sampai ' + shortDate(rTo);
+    sum = `<div class="range-sum"><span>${lbl}${filter !== 'semua' ? ' · ' + GROUPS[filter].label : ''}</span><b class="num">Keluar ${sal(o)}</b><small class="num">Masuk ${sal(i)} · ${list.length} transaksi</small></div>`; }
+  if (!list.length) return sum + '<div class="list"><div class="empty">Tidak ada transaksi di sini.</div></div>';
   const days = {}; list.forEach(t => (days[t.date] = days[t.date] || []).push(t));
   const dayOut = d => days[d].reduce((s, t) => s + (t.type === 'out' ? t.amount : 0), 0);
-  return Object.keys(days).map(d => `<section class="sec"><div class="day"><span>${dayLabel(d)}</span>${dayOut(d) ? `<span class="num">Keluar ${sal(dayOut(d))}</span>` : ''}</div><div class="list">${days[d].map(txRow).join('')}</div></section>`).join('');
+  return sum + Object.keys(days).map(d => `<section class="sec"><div class="day"><span>${dayLabel(d)}</span>${dayOut(d) ? `<span class="num">Keluar ${sal(dayOut(d))}</span>` : ''}</div><div class="list">${days[d].map(txRow).join('')}</div></section>`).join('');
 }
 function renderTransaksi(){
   const chips = [['semua','Semua'], ...Object.keys(GROUPS).map(g => [g, GROUPS[g].label])];
   return `<input class="search" id="q" type="search" placeholder="Cari catatan, kategori, atau dompet" value="${esc(search)}" autocomplete="off" aria-label="Cari transaksi">
   <div class="chips">${chips.map(c => `<button class="chip" data-filter="${c[0]}" aria-pressed="${filter === c[0]}">${c[1]}</button>`).join('')}</div>
+  <div class="range"><label>Dari tanggal<input type="date" id="rFrom" value="${rFrom}"></label><label>Sampai tanggal<input type="date" id="rTo" value="${rTo}"></label></div>
+  <div class="chips">${[['today','Hari ini'],['7','7 hari terakhir'],['month','Bulan ini'],['lastmonth','Bulan lalu']].map(c => `<button class="chip" data-range="${c[0]}">${c[1]}</button>`).join('')}${rFrom || rTo ? '<button class="chip" data-range="clear">✕ Semua tanggal</button>' : ''}</div>
   <div id="txList" class="sec" style="gap:18px">${txListHtml()}</div>`;
 }
 const ADD_LABEL = {pribadi:'dompet pribadi', kantor:'kas kantor', investasi:'investasi', piutang:'piutang'};
@@ -447,7 +464,7 @@ function renderLaporan(){
     const dRows = Object.entries(perDay).sort((a, b) => b[0].localeCompare(a[0])), dMax = Math.max(1, ...dRows.map(r => r[1]));
     const daysIn = repYm === ago(0).slice(0,7) ? Number(ago(0).slice(8)) : new Date(+repYm.slice(0,4), +repYm.slice(5), 0).getDate();
     extra = `<section class="sec"><div class="sec-head"><h2>Pengeluaran per hari</h2>${dRows.length ? `<small class="num">Rata-rata ${rp(Math.round(f.o / Math.max(1, daysIn)))}/hari</small>` : ''}</div>
-      ${dRows.length ? `<div class="bars">${dRows.map(([d, v]) => `<div><div class="bar-top"><span>${dayLabel(d)}</span><span class="num"><b>${rp(v)}</b></span></div><div class="track"><div class="fill" style="width:${Math.max(3, v / dMax * 100)}%"></div></div></div>`).join('')}</div>`
+      ${dRows.length ? `<div class="bars">${dRows.map(([d, v]) => `<button class="bar-btn" data-day="${d}"><div class="bar-top"><span>${dayLabel(d)}</span><span class="num"><b>${rp(v)}</b> ›</span></div><div class="track"><div class="fill" style="width:${Math.max(3, v / dMax * 100)}%"></div></div></button>`).join('')}</div><p class="hint">Ketuk satu hari untuk melihat rinciannya.</p>`
         : '<div class="list"><div class="empty">Tidak ada pengeluaran di bulan ini.</div></div>'}</section>`;
   }
   const br = repGroup === 'pribadi' && !yearly ? budgetRows(repYm) : [];
@@ -500,6 +517,14 @@ function openKasReport(){
     <p class="hint">Periksa dulu, lalu bagikan lewat WhatsApp atau email, atau salin.</p>
     <div class="field"><textarea id="kasText" rows="14" readonly>${esc(text)}</textarea></div>
     <div class="two"><button class="ghost" data-act="kasCopy">Salin</button><button class="primary" data-act="kasShare">Bagikan</button></div>`);
+}
+function openDay(d){
+  const list = sorted().filter(t => t.date === d && t.type === 'out' && (wal(t.wallet) || {}).group === repGroup);
+  const total = list.reduce((s, t) => s + t.amount, 0);
+  openSheet(`${head(dayLabel(d))}
+    <div class="range-sum"><span>Pengeluaran ${GROUPS[repGroup].label.toLowerCase()} · ${list.length} transaksi</span><b class="num">${rp(total)}</b></div>
+    <div class="list">${list.length ? list.map(txRow).join('') : '<div class="empty">Tidak ada pengeluaran di hari ini.</div>'}</div>
+    <button class="ghost" data-dayall="${d}">Lihat semua transaksi hari ini</button>`);
 }
 async function kasShare(copy){
   const text = $('kasText').value;
@@ -1065,7 +1090,7 @@ function openSecurity(){
     <button class="ghost" data-act="xlsx">📊 Ekspor transaksi ke Excel</button>
     <input id="fImport" type="file" accept=".json,application/json" hidden>
     <p class="err" id="impErr" hidden></p>
-    <p class="hint" style="text-align:center">Versi 3 Des 2026 (2)<br>${esc(decodeURIComponent(location.pathname))}</p>`);
+    <p class="hint" style="text-align:center">Versi 4 Des 2026<br>${esc(decodeURIComponent(location.pathname))}</p>`);
 }
 let pendingImport = null;
 async function exportData(){
@@ -1099,6 +1124,7 @@ document.addEventListener('visibilitychange', () => {
 const dots = el => { const n = el.value.replace(/\D/g, ''); el.value = n ? Number(n).toLocaleString('id-ID') : ''; };
 
 document.addEventListener('change', e => { if (e.target.id === 'fDebt') drawDebtName(); });
+document.addEventListener('change', e => { if (e.target.id === 'rFrom' || e.target.id === 'rTo') { setRange($('rFrom').value, $('rTo').value); render(); } });
 document.addEventListener('input', e => {
   if (e.target.getAttribute('inputmode') === 'numeric') dots(e.target);
   if (e.target.id === 'q') { search = e.target.value; $('txList').innerHTML = txListHtml(); }
@@ -1136,6 +1162,15 @@ document.addEventListener('click', e => {
   if (d.act === 'sumOpen') { S.sumSeen = ago(0).slice(0,7); save(); repMode = 'bulan'; repGroup = 'pribadi'; repYm = d.ym; return go('laporan'); }
   if (d.act === 'nudgeSeen') { S.nudgeSeen = ago(0); save(); return render(); }
   if (d.act === 'backupSeen') { S.backupSeen = ago(0); save(); return render(); }
+  if (d.day) return openDay(d.day);
+  if (d.dayall) { closeSheet(); setRange(d.dayall, d.dayall); filter = 'semua'; search = ''; return go('transaksi'); }
+  if (d.range) { const t = ago(0), n = new Date();
+    if (d.range === 'today') setRange(t, t);
+    if (d.range === '7') setRange(ago(6), t);
+    if (d.range === 'month') setRange(t.slice(0,8) + '01', t);
+    if (d.range === 'lastmonth') setRange(iso(new Date(n.getFullYear(), n.getMonth() - 1, 1)), iso(new Date(n.getFullYear(), n.getMonth(), 0)));
+    if (d.range === 'clear') setRange('', '');
+    return render(); }
   if (d.repmode) { repMode = d.repmode; return render(); }
   if (d.year) { repYear += Number(d.year); return render(); }
   if (d.act === 'doimport') { if (pendingImport) { S = {...pendingImport, pin:S.pin, bio:S.bio}; pendingImport = null; save(); } closeSheet(); return render(); }
