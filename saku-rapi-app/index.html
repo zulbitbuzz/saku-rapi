@@ -163,6 +163,29 @@ h2{font-family:var(--display);font-size:16px;font-weight:700;margin:0;text-wrap:
 .range-sum{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:2px}
 .range-sum span,.range-sum small{color:var(--muted);font-size:13px}
 .range-sum b{font-family:var(--display);font-size:22px;color:var(--out)}
+.cmp{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:2px}
+.cmp span,.cmp small{color:var(--muted);font-size:13px}
+.cmp b{font-family:var(--display);font-size:22px}
+.cmp.up b{color:var(--out)} .cmp.down b{color:var(--in)}
+.trend{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 8px;display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.tcol{display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 0;border-radius:10px;min-width:0}
+.tcol[aria-pressed="true"]{background:var(--tile)}
+.tv{font-size:11px;color:var(--muted);white-space:nowrap}
+.tb{height:90px;width:60%;max-width:28px;display:flex;align-items:flex-end;background:var(--tile);border-radius:6px;overflow:hidden}
+.tb span{display:block;width:100%;background:var(--accent);border-radius:6px 6px 0 0}
+.tcol[aria-pressed="true"] .tb span{background:var(--out)}
+.tl{font-size:12px;font-weight:600}
+.cal{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:10px;display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal-h{font-size:11px;color:var(--muted);text-align:center;font-weight:600;padding-bottom:2px}
+.cal-d{aspect-ratio:1/1.05;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;background:var(--bg);border:1px solid transparent;padding:0}
+.cal-d b{font-size:13px;font-weight:600}
+.cal-d small{font-size:9.5px;line-height:1;white-space:nowrap;overflow:hidden;max-width:100%}
+.cal-d:disabled{opacity:.35}
+.cal-d.now{border-color:var(--accent)}
+.cal-d.l1{background:color-mix(in srgb, var(--out) 14%, var(--surface))}
+.cal-d.l2{background:color-mix(in srgb, var(--out) 30%, var(--surface))}
+.cal-d.l3{background:color-mix(in srgb, var(--out) 50%, var(--surface))}
+.cal-d.l4{background:color-mix(in srgb, var(--out) 72%, var(--surface));color:#fff}
 .bar-btn{display:block;width:100%;text-align:left;background:none;border:0;padding:0;cursor:pointer}
 .search{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 12px;width:100%}
 .brow{display:flex;align-items:center;gap:10px}
@@ -350,8 +373,8 @@ const $ = id => document.getElementById(id);
 function txRow(t){
   const w = wal(t.wallet), c = catOf(t.cat);
   if (t.type === 'transfer'){ const to = wal(t.to);
-    return `<button class="item" data-tx="${t.id}"><span class="ico">${t.debt ? '🤝' : '🔁'}</span><span class="mid"><b>${esc(t.note || 'Pindah dana')}</b><span>${esc(w ? w.name : '?')} → ${esc(to ? to.name : '?')}</span></span><span class="amt tr num">${rp(t.amount)}</span></button>`; }
-  return `<button class="item" data-tx="${t.id}"><span class="ico">${c[1]}</span><span class="mid"><b>${esc(t.note || c[2])}</b><span>${esc(c[2])} · ${esc(w ? w.name : '?')}${t.ph ? ' · 📎' : ''}</span></span><span class="amt ${t.type} num">${t.type === 'in' ? '+' : '−'}${rp(t.amount)}</span></button>`;
+    return `<button class="item" data-tx="${t.id}"><span class="ico">${t.debt ? '🤝' : '🔁'}</span><span class="mid"><b>${esc(t.note || 'Pindah dana')}</b><span>${esc(w ? w.name : '?')} → ${esc(to ? to.name : '?')}${t.tag ? ' · 🏷️ ' + esc(t.tag) : ''}</span></span><span class="amt tr num">${rp(t.amount)}</span></button>`; }
+  return `<button class="item" data-tx="${t.id}"><span class="ico">${c[1]}</span><span class="mid"><b>${esc(t.note || c[2])}</b><span>${esc(c[2])} · ${esc(w ? w.name : '?')}${t.split ? ' · 👥' : ''}${t.ph ? ' · 📎' : ''}${t.tag ? ' · 🏷️ ' + esc(t.tag) : ''}</span></span><span class="amt ${t.type} num">${t.type === 'in' ? '+' : '−'}${rp(t.amount)}</span></button>`;
 }
 const dayLabel = d => { if (d === ago(0)) return 'Hari ini'; if (d === ago(1)) return 'Kemarin';
   const [y, m, dd] = d.split('-').map(Number);
@@ -407,7 +430,7 @@ function txListHtml(){
   const q = search.trim().toLowerCase();
   const list = sorted().filter(t => (filter === 'semua' || inGroup(t, filter))
     && (!rFrom || t.date >= rFrom) && (!rTo || t.date <= rTo)
-    && (!q || [t.note, catOf(t.cat)[2], (wal(t.wallet) || {}).name, (wal(t.to) || {}).name].join(' ').toLowerCase().includes(q)));
+    && (!q || [t.note, t.tag, catOf(t.cat)[2], (wal(t.wallet) || {}).name, (wal(t.to) || {}).name].join(' ').toLowerCase().includes(q)));
   let sum = '';
   if (rFrom || rTo) { let o = 0, i = 0; list.forEach(t => { if (t.type === 'out') o += t.amount; if (t.type === 'in') i += t.amount; });
     const lbl = rFrom && rTo ? (rFrom === rTo ? shortDate(rFrom) : shortDate(rFrom) + ' – ' + shortDate(rTo)) : rFrom ? 'Sejak ' + shortDate(rFrom) : 'Sampai ' + shortDate(rTo);
@@ -463,7 +486,9 @@ function renderLaporan(){
       if (t.type === 'out' && w && w.group === repGroup && t.date.startsWith(repYm)) perDay[t.date] = (perDay[t.date] || 0) + t.amount; });
     const dRows = Object.entries(perDay).sort((a, b) => b[0].localeCompare(a[0])), dMax = Math.max(1, ...dRows.map(r => r[1]));
     const daysIn = repYm === ago(0).slice(0,7) ? Number(ago(0).slice(8)) : new Date(+repYm.slice(0,4), +repYm.slice(5), 0).getDate();
-    extra = `<section class="sec"><div class="sec-head"><h2>Pengeluaran per hari</h2>${dRows.length ? `<small class="num">Rata-rata ${rp(Math.round(f.o / Math.max(1, daysIn)))}/hari</small>` : ''}</div>
+    extra = `<section class="sec"><div class="sec-head"><h2>Kalender pengeluaran</h2></div>${calHtml(perDay)}
+      <p class="hint">Makin merah, makin boros. Ketuk tanggal untuk melihat rinciannya.</p></section>
+      <section class="sec"><div class="sec-head"><h2>Pengeluaran per hari</h2>${dRows.length ? `<small class="num">Rata-rata ${rp(Math.round(f.o / Math.max(1, daysIn)))}/hari</small>` : ''}</div>
       ${dRows.length ? `<div class="bars">${dRows.map(([d, v]) => `<button class="bar-btn" data-day="${d}"><div class="bar-top"><span>${dayLabel(d)}</span><span class="num"><b>${rp(v)}</b> ›</span></div><div class="track"><div class="fill" style="width:${Math.max(3, v / dMax * 100)}%"></div></div></button>`).join('')}</div><p class="hint">Ketuk satu hari untuk melihat rinciannya.</p>`
         : '<div class="list"><div class="empty">Tidak ada pengeluaran di bulan ini.</div></div>'}</section>`;
   }
@@ -481,17 +506,84 @@ function renderLaporan(){
   ${repGroup === 'pribadi' && !yearly ? `<section class="sec"><div class="sec-head"><h2>Anggaran</h2><button class="link" data-act="budgets">Atur</button></div>
   ${br.length ? `<div class="bars">${br.map(r => `<div><div class="bar-top"><span>${r.c[1]} ${esc(r.c[2])}</span><span class="num"${r.pct >= 100 ? ' style="color:var(--out)"' : ''}><b>${rp(r.used)}</b> dari ${rp(r.lim)}</span></div><div class="track"><div class="fill" style="width:${Math.min(100, r.pct)}%${r.pct >= 80 ? ';background:var(--out)' : ''}"></div></div></div>`).join('')}</div>`
     : '<div class="list"><div class="empty">Belum ada anggaran. Ketuk Atur untuk memberi batas per kategori.</div></div>'}</section>` : ''}
-  ${yearly ? extra : ''}
+  ${yearly ? extra : `<section class="sec"><div class="sec-head"><h2>Tren 6 bulan</h2><small>Total pengeluaran</small></div>${trendHtml()}</section>${compareHtml()}`}
   <section class="sec"><h2>Pengeluaran per kategori</h2>
-  ${rows.length ? `<div class="bars">${rows.map(([id, v]) => { const c = catOf(id);
-    return `<div><div class="bar-top"><span>${c[1]} ${esc(c[2])}</span><span class="num"><b>${rp(v)}</b> · ${f.o ? Math.round(v / f.o * 100) : 0}%</span></div><div class="track"><div class="fill" style="width:${Math.max(3, v / max * 100)}%"></div></div></div>`; }).join('')}</div>`
+  ${rows.length ? `<div class="bars">${rows.map(([id, v]) => { const c = catOf(id), inner = `<div class="bar-top"><span>${c[1]} ${esc(c[2])}</span><span class="num"><b>${rp(v)}</b> · ${f.o ? Math.round(v / f.o * 100) : 0}%${yearly ? '' : ' ›'}</span></div><div class="track"><div class="fill" style="width:${Math.max(3, v / max * 100)}%"></div></div>`;
+    return yearly ? `<div>${inner}</div>` : `<button class="bar-btn" data-catrep="${id}">${inner}</button>`; }).join('')}</div>`
     : `<div class="list"><div class="empty">Tidak ada pengeluaran di ${yearly ? 'tahun' : 'bulan'} ini.</div></div>`}
   </section>
   ${yearly ? '' : extra}
+  ${tagsHtml()}
   <section class="sec">
     ${repGroup === 'kantor' ? '<button class="primary" data-act="shareKas">📤 Bagikan laporan kas</button>' : ''}
     <button class="ghost" data-act="xlsx">📊 Ekspor semua transaksi ke Excel</button>
   </section>`;
+}
+
+/* ---------- perbandingan, tren, kalender, label ---------- */
+const ymAdd = (ym, n) => { const [y, m] = ym.split('-').map(Number); return iso(new Date(y, m - 1 + n, 1)).slice(0,7); };
+const monthEnd = ym => iso(new Date(+ym.slice(0,4), +ym.slice(5), 0));
+const short = n => { if (S.hide) return '•••'; n = Math.round(n); if (n < 1000) return String(n);
+  if (n < 1e6) return Math.round(n / 1000) + 'rb'; return (Math.round(n / 1e5) / 10).toLocaleString('id-ID') + 'jt'; };
+const outByCat = (g, from, to) => { const r = {};
+  S.txs.forEach(t => { const w = wal(t.wallet); if (t.type === 'out' && w && w.group === g && t.date >= from && t.date <= to) r[t.cat] = (r[t.cat] || 0) + t.amount; });
+  return r; };
+const total = o => Object.values(o).reduce((s, v) => s + v, 0);
+const pctTxt = (x, y) => { if (!y) return x ? 'baru bulan ini' : 'sama'; const p = Math.round(Math.abs(x - y) / y * 100);
+  return x === y ? 'sama' : (x > y ? 'naik ' : 'turun ') + p + '%'; };
+function compareHtml(){
+  const cur = repYm, prev = ymAdd(cur, -1), now = cur === ago(0).slice(0,7);
+  const day = now ? Number(ago(0).slice(8)) : 31, pDay = Math.min(day, Number(monthEnd(prev).slice(8)));
+  const a = outByCat(repGroup, cur + '-01', now ? ago(0) : monthEnd(cur)), b = outByCat(repGroup, prev + '-01', prev + '-' + String(pDay).padStart(2,'0'));
+  const ta = total(a), tb = total(b);
+  if (!ta && !tb) return '';
+  const rows = [...new Set([...Object.keys(a), ...Object.keys(b)])].map(id => [id, a[id] || 0, b[id] || 0])
+    .filter(x => x[1] !== x[2]).sort((x, y) => Math.abs(y[1] - y[2]) - Math.abs(x[1] - x[2])).slice(0, 5);
+  return `<section class="sec"><div class="sec-head"><h2>Dibanding bulan lalu</h2>${now ? `<small>Sama-sama tgl 1–${day}</small>` : ''}</div>
+    <div class="cmp ${ta > tb ? 'up' : 'down'}"><span>Total pengeluaran</span><b>${pctTxt(ta, tb)}</b><small class="num">${sal(ta)} · ${ymLabel(prev)}: ${sal(tb)}</small></div>
+    ${rows.length ? `<div class="list">${rows.map(([id, x, y]) => { const c = catOf(id), up = x > y;
+      return `<button class="item" data-catrep="${id}"><span class="ico">${c[1]}</span><span class="mid"><b>${esc(c[2])} ${pctTxt(x, y)}</b><span class="num">${sal(x)} · bulan lalu ${sal(y)}</span></span><span class="amt ${up ? 'out' : 'in'} num">${up ? '▲ +' : '▼ −'}${short(Math.abs(x - y))}</span></button>`; }).join('')}</div>` : ''}
+    <p class="hint">Merah = lebih boros dari bulan lalu, hijau = lebih hemat. Ketuk kategori untuk melihat trennya.</p></section>`;
+}
+function trendHtml(cat){
+  const ms = [...Array(6)].map((_, i) => ymAdd(repYm, i - 5)).map(ym => { const o = outByCat(repGroup, ym + '-01', monthEnd(ym)); return [ym, cat ? (o[cat] || 0) : total(o)]; });
+  const mx = Math.max(1, ...ms.map(x => x[1]));
+  return `<div class="trend">${ms.map(([ym, v]) => `<button class="tcol" data-tym="${ym}" aria-pressed="${ym === repYm}"><span class="tv num">${v ? short(v) : '–'}</span><span class="tb"><span style="height:${v ? Math.max(4, v / mx * 100) : 0}%"></span></span><span class="tl">${MON[+ym.slice(5) - 1]}</span></button>`).join('')}</div>`;
+}
+function calHtml(perDay){
+  const [y, m] = repYm.split('-').map(Number), n = new Date(y, m, 0).getDate(), lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+  const mx = Math.max(1, ...Object.values(perDay)), today = ago(0);
+  let h = ['Sen','Sel','Rab','Kam','Jum','Sab','Min'].map(d => `<span class="cal-h">${d}</span>`).join('') + '<span></span>'.repeat(lead);
+  for (let d = 1; d <= n; d++) { const ds = repYm + '-' + String(d).padStart(2,'0'), v = perDay[ds] || 0, lv = v ? Math.min(4, Math.ceil(v / mx * 4)) : 0;
+    h += `<button class="cal-d l${lv}${ds === today ? ' now' : ''}" data-day="${ds}"${ds > today ? ' disabled' : ''}><b>${d}</b><small class="num">${v ? short(v) : ''}</small></button>`; }
+  return `<div class="cal">${h}</div>`;
+}
+function openCatRep(id){
+  const c = catOf(id), list = sorted().filter(t => t.cat === id && t.type === 'out' && t.date.startsWith(repYm) && (wal(t.wallet) || {}).group === repGroup);
+  openSheet(`${head(c[1] + ' ' + esc(c[2]))}
+    <div class="range-sum"><span>${ymLabel(repYm)} · ${list.length} transaksi</span><b class="num">${sal(list.reduce((s, t) => s + t.amount, 0))}</b></div>
+    <h2>Tren 6 bulan</h2>${trendHtml(id)}
+    <div class="list">${list.length ? list.map(txRow).join('') : '<div class="empty">Tidak ada pengeluaran kategori ini di bulan ini.</div>'}</div>`);
+}
+const tags = () => { const seen = new Map(); sorted().forEach(t => { if (t.tag && !seen.has(t.tag.toLowerCase())) seen.set(t.tag.toLowerCase(), t.tag); }); return [...seen.values()]; };
+const tagTxs = tag => sorted().filter(t => t.tag && t.tag.toLowerCase() === tag.toLowerCase());
+const tagOut = list => list.reduce((s, t) => s + (t.type === 'out' ? t.amount : 0), 0);
+function tagsHtml(){
+  const ts = tags(); if (!ts.length) return '';
+  return `<section class="sec"><div class="sec-head"><h2>Label acara / proyek</h2><small>Semua waktu</small></div>
+    <div class="list">${ts.map(tag => { const l = tagTxs(tag), d = l.map(t => t.date).sort();
+      return `<button class="item" data-tag="${esc(tag)}"><span class="ico">🏷️</span><span class="mid"><b>${esc(tag)}</b><span>${l.length} transaksi · ${d[0] === d[d.length - 1] ? shortDate(d[0]) : shortDate(d[0]) + ' – ' + shortDate(d[d.length - 1])}</span></span><span class="amt out num">${sal(tagOut(l))}</span></button>`; }).join('')}</div></section>`;
+}
+function openTag(tag){
+  const l = tagTxs(tag), by = {}; let inn = 0;
+  l.forEach(t => { if (t.type === 'out') by[t.cat] = (by[t.cat] || 0) + t.amount; if (t.type === 'in') inn += t.amount; });
+  const rows = Object.entries(by).sort((a, b) => b[1] - a[1]), o = tagOut(l), mx = rows.length ? rows[0][1] : 1;
+  openSheet(`${head('🏷️ ' + esc(tag))}
+    <div class="range-sum"><span>Total biaya · ${l.length} transaksi</span><b class="num">${sal(o)}</b>${inn ? `<small class="num">Masuk ${sal(inn)}</small>` : ''}</div>
+    ${rows.length ? `<div class="bars">${rows.map(([id, v]) => { const c = catOf(id);
+      return `<div><div class="bar-top"><span>${c[1]} ${esc(c[2])}</span><span class="num"><b>${sal(v)}</b> · ${Math.round(v / o * 100)}%</span></div><div class="track"><div class="fill" style="width:${Math.max(3, v / mx * 100)}%"></div></div></div>`; }).join('')}</div>` : ''}
+    <div class="list">${l.map(txRow).join('')}</div>
+    <p class="hint">Uang yang dipinjamkan ke teman (patungan) tidak dihitung sebagai biaya, karena akan kembali.</p>`);
 }
 
 /* ---------- laporan kas kantor untuk dibagikan ---------- */
@@ -697,6 +789,17 @@ function openAdd(tx){
     </div>
     <div class="field" id="dateField2" hidden><label for="fDate2">Tanggal</label><input id="fDate2" type="date" value="${ago(0)}"></div>
     <div class="field"><label for="fNote">Catatan</label><input id="fNote" placeholder="Contoh: makan siang" maxlength="60"></div>
+    <div class="field"><label for="fTag">Label acara / proyek (boleh kosong)</label><input id="fTag" list="tagList" placeholder="Contoh: Liburan Bali" maxlength="30" autocomplete="off">
+      <datalist id="tagList">${tags().map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+      ${tags().length ? `<div class="chips">${tags().slice(0, 5).map(x => `<button class="chip" data-tagpick="${esc(x)}">🏷️ ${esc(x)}</button>`).join('')}</div>` : ''}</div>
+    <div id="splitBox"${tx ? ' hidden' : ''}>
+      <label class="check"><input type="checkbox" id="fSplit"> <span><b style="color:var(--ink)">👥 Patungan</b> — bagi tagihan ini dengan teman. Bagian mereka dicatat sebagai piutang.</span></label>
+      <div class="scan" id="splitPanel" hidden style="margin-top:10px">
+        <div class="field"><label for="fSplitNames">Nama teman yang ikut, pisahkan dengan koma</label><input id="fSplitNames" placeholder="Contoh: Andi, Budi" maxlength="120" autocomplete="off"></div>
+        ${S.wallets.some(w => w.group === 'piutang') ? `<div class="chips">${S.wallets.filter(w => w.group === 'piutang').map(w => `<button class="chip" data-splitname="${esc(w.name)}">+ ${esc(w.name)}</button>`).join('')}</div>` : ''}
+        <span id="splitInfo">Isi nominal total dan nama teman.</span>
+      </div>
+    </div>
     <div class="shot" id="photoBox" hidden><img id="photoImg" alt="Foto bukti"><span style="flex:1">Foto bukti ikut tersimpan di transaksi ini.</span><button class="pay del" data-act="photoDel">Hapus</button></div>
     <label class="ghost" for="fPhoto" id="photoAdd">📎 Lampirkan foto struk / bukti</label>
     <input id="fPhoto" type="file" accept="image/*" hidden>
@@ -708,18 +811,34 @@ function openAdd(tx){
   if (tx && tx.debt) return fillDebt(tx);
   if (tx) { setType(tx.type); if (tx.type !== 'transfer') { form.cat = tx.cat; drawCats(); }
     $('fAmount').value = tx.amount.toLocaleString('id-ID'); $('fWallet').value = tx.wallet; if (tx.to) $('fTo').value = tx.to;
-    $('fDate').value = tx.date; $('fDate2').value = tx.date; $('fNote').value = tx.note || ''; }
+    $('fDate').value = tx.date; $('fDate2').value = tx.date; $('fNote').value = tx.note || ''; $('fTag').value = tx.tag || ''; }
+}
+const splitNames = () => { const seen = new Set();
+  return ($('fSplitNames').value || '').split(',').map(s => s.trim()).filter(s => s && !seen.has(s.toLowerCase()) && seen.add(s.toLowerCase())); };
+function splitCalc(){
+  const amount = Number(($('fAmount').value || '').replace(/\D/g, '')), names = splitNames(), n = names.length + 1;
+  const share = Math.floor(amount / n);
+  return {amount, names, n, share, mine:amount - share * names.length};
+}
+function drawSplit(){
+  const box = $('splitBox'); if (!box) return;
+  box.hidden = !!form.id || form.type !== 'out' || form.cat === 'piutang' || form.cat === 'bayar';
+  const on = !box.hidden && $('fSplit').checked; $('splitPanel').hidden = !on; if (!on) return;
+  const s = splitCalc();
+  $('splitInfo').innerHTML = !s.amount || !s.names.length ? 'Isi nominal total dan nama teman.'
+    : `Dibagi rata ${s.n} orang. Bagian Anda <b class="num" style="color:var(--ink)">${rp(s.mine)}</b> tercatat sebagai pengeluaran. ${s.names.map(x => esc(x)).join(', ')}${s.names.length > 1 ? ' masing-masing' : ''} <b class="num" style="color:var(--ink)">${rp(s.share)}</b> tercatat sebagai piutang.`;
 }
 function fillDebt(tx){
   const lend = tx.debt === 'lend';
   setType(lend ? 'out' : 'in'); form.cat = lend ? 'piutang' : 'bayar'; form.debtId = lend ? tx.to : tx.wallet; drawCats();
   $('fDebt').value = form.debtId; drawDebtName();
   $('fAmount').value = tx.amount.toLocaleString('id-ID'); $('fWallet').value = lend ? tx.wallet : tx.to;
-  $('fDate').value = tx.date; $('fDate2').value = tx.date; $('fNote').value = tx.note || '';
+  $('fDate').value = tx.date; $('fDate2').value = tx.date; $('fNote').value = tx.note || ''; $('fTag').value = tx.tag || '';
 }
 const drawDebtName = () => { $('fDebtNew').hidden = $('fDebt').value !== '__new'; };
 function drawDebt(){
   const on = form.type !== 'transfer' && (form.cat === 'piutang' || form.cat === 'bayar');
+  drawSplit();
   $('debtField').hidden = !on; if (!on) return;
   const lend = form.cat === 'piutang', cur = $('fDebt').value;
   const ws = S.wallets.filter(w => w.group === 'piutang' && (lend || bal(w) > 0 || w.id === form.debtId));
@@ -757,7 +876,7 @@ function saveDebt(amount, wallet, note, date, err){
   const old = S.txs.find(t => t.id === form.id);
   if (!lend) { const owed = bal(p) + (old && old.debt === 'repay' && old.wallet === id ? old.amount : 0) - (old && old.debt === 'lend' && old.to === id ? old.amount : 0);
     if (amount > owed) return err('Melebihi sisa hutang ' + p.name + ': ' + rp(owed) + '.'); }
-  const rec = keepPhoto({id:form.id || uid(), type:'transfer', debt:lend ? 'lend' : 'repay', amount, cat:'', wallet:lend ? wallet : id, to:lend ? id : wallet, note:note || (lend ? 'Pinjaman ke ' : 'Bayar hutang ') + p.name, date});
+  const rec = keepPhoto({id:form.id || uid(), type:'transfer', debt:lend ? 'lend' : 'repay', amount, cat:'', wallet:lend ? wallet : id, to:lend ? id : wallet, note:note || (lend ? 'Pinjaman ke ' : 'Bayar hutang ') + p.name, date, tag:$('fTag').value.trim() || undefined, split:(S.txs.find(t => t.id === form.id) || {}).split});
   const ix = S.txs.findIndex(t => t.id === form.id);
   if (ix >= 0) S.txs[ix] = rec; else S.txs.push(rec);
   save(); closeSheet(); render();
@@ -772,10 +891,22 @@ function saveTx(){
   if (tr && wallet === to) return err('Dompet asal dan tujuan harus berbeda.');
   const note = $('fNote').value.trim();
   if (!tr && (form.cat === 'piutang' || form.cat === 'bayar')) return saveDebt(amount, wallet, note, date, err);
+  const tagIn = $('fTag').value.trim(), tag = tags().find(x => x.toLowerCase() === tagIn.toLowerCase()) || tagIn || undefined;
+  const split = !form.id && form.type === 'out' && !$('splitBox').hidden && $('fSplit').checked;
+  let sp = null;
+  if (split) { sp = splitCalc();
+    if (!sp.names.length) return err('Isi nama teman yang ikut patungan.');
+    if (sp.share < 1) return err('Nominal terlalu kecil untuk dibagi.');
+    if (wal(wallet).group === 'piutang') return err('Pilih dompet uang Anda, bukan dompet piutang.'); }
   if (!tr && note.length >= 3) { S.learn = S.learn || {}; S.learn[note.toLowerCase()] = {c:form.cat, n:note, t:form.type}; }
-  const rec = keepPhoto({id:form.id || uid(), type:form.type, amount, cat:tr ? '' : form.cat, wallet, to, note, date});
+  const sid = split ? uid() : undefined;
+  const rec = keepPhoto({id:form.id || uid(), type:form.type, amount:split ? sp.mine : amount, cat:tr ? '' : form.cat, wallet, to, note, date, tag, split:sid || (S.txs.find(t => t.id === form.id) || {}).split});
   const ix = S.txs.findIndex(t => t.id === form.id);
   if (ix >= 0) S.txs[ix] = rec; else S.txs.push(rec);
+  if (split) sp.names.forEach(name => {
+    let p = S.wallets.find(w => w.group === 'piutang' && w.name.toLowerCase() === name.toLowerCase());
+    if (!p) { p = {id:uid(), name, group:'piutang', emoji:'🤝', init:0, target:0}; S.wallets.push(p); }
+    S.txs.push({id:uid(), type:'transfer', debt:'lend', amount:sp.share, cat:'', wallet, to:p.id, note:'Patungan ' + (note || catOf(form.cat)[2]) + ' — ' + p.name, date, tag, split:sid}); });
   save(); closeSheet(); render();
 }
 function openTx(id){
@@ -789,6 +920,8 @@ function openTx(id){
       ${t.type === 'transfer' ? `<div class="kv"><span>Dari → ke</span><span>${esc(w ? w.name : '?')} → ${esc(to ? to.name : '?')}</span></div>`
         : `<div class="kv"><span>Kategori</span><span>${c[1]} ${esc(c[2])}</span></div><div class="kv"><span>Dompet</span><span>${esc(w ? w.name : '?')}</span></div>`}
       <div class="kv"><span>Tanggal</span><span>${dayLabel(t.date)}</span></div>
+      ${t.tag ? `<div class="kv"><span>Label</span><span><button class="link" data-tag="${esc(t.tag)}">🏷️ ${esc(t.tag)} ›</button></span></div>` : ''}
+      ${t.split ? `<div class="kv"><span>Patungan</span><span>${S.txs.filter(x => x.split === t.split && x.debt === 'lend').map(x => esc((wal(x.to) || {}).name || '?') + ' ' + rp(x.amount)).join(', ') || '—'}</span></div>` : ''}
     </div>
     ${t.ph ? '<img id="txPhoto" class="proof" alt="Foto bukti transaksi">' : ''}
     <button class="primary" data-edit="${t.id}">Ubah transaksi</button>
@@ -1042,7 +1175,21 @@ function drawLock(){
 }
 function showLock(mode){ lock = {mode, buf:'', first:'', msg:'', busy:false}; $('lock').hidden = false; drawLock();
   if (mode === 'unlock' && S.bio && bioOK()) setTimeout(() => bioUnlock(false), 300); }
-function hideLock(){ lock.mode = null; lock.busy = false; $('lock').hidden = true; render(); }
+function hideLock(){ lock.mode = null; lock.busy = false; $('lock').hidden = true; render(); runLaunch(); }
+/* ---------- catat cepat dari ikon / pintasan: ?add=out&amt=25000&note=Kopi ---------- */
+let launch = null;
+try { const q = new URLSearchParams(location.search);
+  if (q.get('add') || q.get('view')) launch = {add:q.get('add'), amt:q.get('amt'), note:q.get('note'), view:q.get('view')};
+  if (location.search) history.replaceState(null, '', location.pathname + location.hash); } catch(e) {}
+function runLaunch(){
+  if (!launch) return; const l = launch; launch = null;
+  if (l.view === 'hariini') { setRange(ago(0), ago(0)); return go('transaksi'); }
+  if (VIEWS.includes(l.view)) go(l.view);
+  if (['out','in','transfer'].includes(l.add)) { openAdd(); setType(l.add);
+    const n = Number(String(l.amt || '').replace(/\D/g, '')); if (n) $('fAmount').value = n.toLocaleString('id-ID');
+    if (l.note) $('fNote').value = l.note.slice(0, 60);
+    setTimeout(() => { const a = $('fAmount'); if (a) a.focus(); }, 250); }
+}
 async function pressKey(k){
   if (lock.busy || !lock.mode) return;
   if (k === 'del') { lock.buf = lock.buf.slice(0, -1); return drawLock(); }
@@ -1077,6 +1224,12 @@ function openSecurity(){
     <h2 style="margin-top:8px">Tampilan dan pengingat</h2>
     <button class="ghost" data-act="hideinv">Sembunyikan nilai investasi: <b>${S.hideInv ? 'Aktif' : 'Mati'}</b></button>
     <button class="ghost" data-act="nudgeToggle">Pengingat mencatat setelah jam 18.00: <b>${S.noNudge ? 'Mati' : 'Aktif'}</b></button>
+    <h2 style="margin-top:8px">Catat cepat</h2>
+    <p class="hint"><b style="color:var(--ink)">Android (Samsung):</b> tekan lama ikon Saku Rapi di layar utama, lalu pilih <b style="color:var(--ink)">Catat pengeluaran</b>. Pintasan itu juga bisa diseret ke layar utama supaya jadi ikon sendiri.</p>
+    <p class="hint"><b style="color:var(--ink)">iPhone:</b> buka app Pintasan (Shortcuts), buat pintasan "Buka URL" dengan link di bawah, lalu panggil lewat Siri, misalnya "Catat pengeluaran".</p>
+    ${[['out','Link catat pengeluaran'],['in','Link catat pemasukan']].map(([k, l]) => { const u = location.origin + location.pathname + '?add=' + k;
+      return `<button class="ghost" data-act="copyQuick" data-url="${esc(u)}">📋 Salin ${l}</button>`; }).join('')}
+    <p class="hint">Bisa ditambah nominal dan catatan, contoh: <span class="num">…?add=out&amp;amt=25000&amp;note=Kopi</span></p>
     <h2 style="margin-top:8px">Transaksi favorit</h2>
     ${(S.favs || []).length ? `<div class="list">${S.favs.map(f => `<div class="item"><span class="mid"><b>${favLabel(f)}</b></span><button class="pay del" data-delfav="${f.id}">Hapus</button></div>`).join('')}</div>`
       : '<p class="hint">Belum ada. Saat mencatat transaksi, ketuk "Jadikan favorit" supaya lain kali cukup sekali ketuk.</p>'}
@@ -1090,7 +1243,7 @@ function openSecurity(){
     <button class="ghost" data-act="xlsx">📊 Ekspor transaksi ke Excel</button>
     <input id="fImport" type="file" accept=".json,application/json" hidden>
     <p class="err" id="impErr" hidden></p>
-    <p class="hint" style="text-align:center">Versi 10 Des 2026<br>${esc(decodeURIComponent(location.pathname))}</p>`);
+    <p class="hint" style="text-align:center">Versi 16 Des 2026<br>${esc(decodeURIComponent(location.pathname))}</p>`);
 }
 let pendingImport = null;
 async function exportData(){
@@ -1128,7 +1281,9 @@ document.addEventListener('change', e => { if (e.target.id === 'rFrom' || e.targ
 document.addEventListener('input', e => {
   if (e.target.getAttribute('inputmode') === 'numeric') dots(e.target);
   if (e.target.id === 'q') { search = e.target.value; $('txList').innerHTML = txListHtml(); }
+  if (e.target.id === 'fAmount' || e.target.id === 'fSplitNames') drawSplit();
 });
+document.addEventListener('change', e => { if (e.target.id === 'fSplit') drawSplit(); });
 document.addEventListener('change', e => {
   if (e.target.id !== 'fShot' || !e.target.files[0]) return;
   const f = e.target.files[0]; e.target.value = ''; readShot(f);
@@ -1162,6 +1317,12 @@ document.addEventListener('click', e => {
   if (d.act === 'sumOpen') { S.sumSeen = ago(0).slice(0,7); save(); repMode = 'bulan'; repGroup = 'pribadi'; repYm = d.ym; return go('laporan'); }
   if (d.act === 'nudgeSeen') { S.nudgeSeen = ago(0); save(); return render(); }
   if (d.act === 'backupSeen') { S.backupSeen = ago(0); save(); return render(); }
+  if (d.catrep) return openCatRep(d.catrep);
+  if (d.tym) { closeSheet(); repYm = d.tym; repMode = 'bulan'; return render(); }
+  if (d.tag) return openTag(d.tag);
+  if (d.tagpick) { $('fTag').value = d.tagpick; return; }
+  if (d.splitname) { const cur = splitNames(); if (!cur.some(x => x.toLowerCase() === d.splitname.toLowerCase())) $('fSplitNames').value = [...cur, d.splitname].join(', '); return drawSplit(); }
+  if (d.act === 'copyQuick') { const v = d.url; (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => { b.textContent = 'Tersalin ✓'; }, () => { b.textContent = v; }); return; }
   if (d.day) return openDay(d.day);
   if (d.dayall) { closeSheet(); setRange(d.dayall, d.dayall); filter = 'semua'; search = ''; return go('transaksi'); }
   if (d.range) { const t = ago(0), n = new Date();
@@ -1232,7 +1393,7 @@ document.addEventListener('click', e => {
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (VIEWS.includes(h) && h !== view) { view = h; render(); } });
 const h0 = location.hash.slice(1); if (VIEWS.includes(h0)) view = h0;
 render();
-if (S.pin) showLock('unlock');
+if (S.pin) showLock('unlock'); else runLaunch();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
